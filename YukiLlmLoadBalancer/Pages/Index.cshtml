@@ -1,0 +1,49 @@
+@page "/admin"
+@inject HealthService Health
+@inject LogStore Store
+@{
+    ViewData["Title"] = "运行概览";
+    var models = Health.Current.Models;
+    var stats = Store.Today();
+    var peak = Math.Max(1, stats.Hourly.Max());
+}
+<div class="cards">
+    <section>今日请求<strong>@stats.Count.ToString("N0")</strong></section>
+    <section>成功率<strong>@(stats.Count == 0 ? "—" : ((double)stats.Success / stats.Count).ToString("P2"))</strong></section>
+    <section>平均首 Token<strong>@(stats.FirstTokenMs?.ToString("N1") ?? "—") <small>ms</small></strong></section>
+    <section>活跃请求<strong>@models.Values.SelectMany(x => x).Sum(n => n.State.Active)</strong></section>
+</div>
+<section>
+    <h2>每小时请求量 · 今日</h2>
+    <div class="chart">
+        @for (var i = 0; i < 24; i++) {
+            var count = stats.Hourly[i];
+            <div title="@i 时 · @count 次">
+                <small>@count</small>
+                <svg viewBox="0 0 20 100" preserveAspectRatio="none" aria-hidden="true">
+                    <rect x="1" width="18" y="@(100 - count * 100 / peak)" height="@(count * 100 / peak)" rx="1" />
+                </svg>
+                <small>@i.ToString("00")</small>
+            </div>
+        }
+    </div>
+</section>
+<section>
+    <h2>模型路由</h2>
+    <table>
+        <thead><tr><th>模型名称</th><th>可用上游</th><th>活跃请求</th><th></th></tr></thead>
+        <tbody>
+        @foreach (var (name, nodes) in models) {
+            var available = nodes.Count(n => n.State.Available);
+            <tr>
+                <td>@name</td><td class="@(available > 0 ? "ok" : "bad")">@available / @nodes.Count</td>
+                <td>@nodes.Sum(n => n.State.Active)</td>
+                <td><a asp-page="/Logs" asp-route-Filter.Model="@name">查看日志 →</a></td>
+            </tr>
+        }
+        </tbody>
+    </table>
+    @if (models.Count == 0) {
+        <p>尚未配置模型。请在 LoadBalancer:Models 中添加模型和上游。</p>
+    }
+</section>

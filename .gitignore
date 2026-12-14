@@ -110,6 +110,10 @@ ipch/
 *.sdf
 *.cachefile
 *.VC.db
+*.db
+*.db-shm
+*.db-wal
+*.db-journal
 *.VC.VC.opendb
 
 # Visual Studio profiler

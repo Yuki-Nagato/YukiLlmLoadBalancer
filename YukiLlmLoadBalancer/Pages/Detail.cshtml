@@ -1,0 +1,57 @@
+@page "/admin/logs/{id}"
+@model YukiLlmLoadBalancer.Pages.DetailModel
+@{
+    ViewData["Title"] = "请求详情";
+    var log = Model.Entry;
+    string Ms(double? ms) => ms.HasValue ? $"{ms:F2} ms" : "—";
+    string Limit(double? seconds) => seconds > 0 ? $"{seconds} s" : "无限";
+}
+<section>
+    <div class="line"><code>@log.Id</code><span class="@(log.Success ? "ok" : "bad")">HTTP @log.Status @log.Error @log.TimeoutStage</span></div>
+    <dl>
+        <dt>时间 (UTC)</dt><dd>@log.CreatedAt.ToString("yyyy-MM-dd HH:mm:ss.fff")</dd>
+        <dt>客户端 IP / 端口</dt><dd>@log.ClientIp / @log.ClientPort</dd>
+        <dt>接口 / 模型</dt><dd>@log.Path · @log.Model @(log.IsStream ? "SSE" : "")</dd>
+        <dt>Token 输入 / 输出</dt><dd>@(log.PromptTokens?.ToString() ?? "—") / @(log.CompletionTokens?.ToString() ?? "—")</dd>
+        <dt>首 Token / 重试次数</dt><dd>@Ms(log.FirstTokenMs) / @log.RetryCount</dd>
+    </dl>
+    <table>
+        <thead><tr><th>请求阶段</th><th>耗时</th><th>配置上限</th></tr></thead>
+        <tbody>
+            <tr><td>请求体读取 · RequestBodySeconds</td><td>@Ms(log.RequestBodyMs)</td><td>@Limit(log.RequestBodySeconds)</td></tr>
+            <tr><td>总耗时 · RequestTotalSeconds</td><td>@Ms(log.RequestTotalMs)</td><td>@Limit(log.RequestTotalSeconds)</td></tr>
+        </tbody>
+    </table>
+    <details open><summary>请求头</summary><pre>@(log.RequestHeaders ?? "未记录")</pre></details>
+</section>
+@foreach (var attempt in log.Attempts) {
+    <section>
+        <div class="line">
+            <h2>@attempt.UpstreamId · @attempt.ModelId</h2>
+            <span>@attempt.Status @attempt.Error @attempt.TimeoutStage</span>
+        </div>
+        <table>
+            <thead><tr><th>上游阶段</th><th>耗时</th><th>配置上限</th></tr></thead>
+            <tbody>
+                <tr><td>新建连接 · ConnectSeconds</td><td>@Ms(attempt.ConnectMs)</td><td>@Limit(attempt.Limits.ConnectSeconds)</td></tr>
+                <tr><td>响应头 · ResponseHeadersSeconds</td><td>@Ms(attempt.ResponseHeadersMs)</td><td>@Limit(attempt.Limits.ResponseHeadersSeconds)</td></tr>
+                <tr><td>首个内容 · FirstContentSeconds</td><td>@Ms(attempt.FirstContentMs)</td><td>@Limit(attempt.Limits.FirstContentSeconds)</td></tr>
+                <tr><td>最长读取等待 · StreamIdleSeconds</td><td>@Ms(attempt.MaxStreamIdleMs)</td><td>@Limit(attempt.Limits.StreamIdleSeconds)</td></tr>
+                <tr><td>响应体接收及转发</td><td>@Ms(attempt.ResponseBodyMs)</td><td>—</td></tr>
+                <tr><td>本次尝试总耗时</td><td>@Ms(attempt.TotalMs)</td><td>—</td></tr>
+            </tbody>
+        </table>
+        <p>— 表示未执行、连接复用或无可用数据。各阶段存在重叠，不应直接相加。</p>
+    </section>
+}
+<section>
+    <h2>对话</h2>
+    @if (Model.Messages.Count == 0) {
+        <p>@(Model.Notice ?? "无可展示的消息。")</p>
+    }
+    @foreach (var message in Model.Messages) {
+        <article><strong>@message.Role</strong><pre>@message.Text</pre></article>
+    }
+    <details><summary>原始请求</summary><pre>@(log.RequestBody ?? "未记录")</pre></details>
+    <details><summary>客户端响应</summary><pre>@(log.ResponseBody ?? "未记录")</pre></details>
+</section>

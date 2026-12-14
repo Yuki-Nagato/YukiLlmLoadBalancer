@@ -1,0 +1,30 @@
+@inject LogStore Store
+<!doctype html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>@ViewData["Title"] · Yuki LLM</title>
+    <link rel="stylesheet" href="~/admin.css" asp-append-version="true">
+</head>
+<body>
+    <header>
+        <nav>
+            <strong><b>Y</b> Yuki LLM</strong>
+            <a asp-page="/Index">运行概览</a>
+            <a asp-page="/Upstreams">上游状态</a>
+            <a asp-page="/Logs">请求日志</a>
+        </nav>
+    </header>
+    <main>
+        <div class="line"><h1>@ViewData["Title"]</h1><small>UTC · @DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm:ss")</small></div>
+        @if (!Store.Enabled) {
+            <p class="bad">请求日志已关闭，统计数据不可用。</p>
+        }
+        else if (Store.Dropped > 0) {
+            <p class="bad">自启动以来有 @Store.Dropped 条日志未写入。请检查应用日志。</p>
+        }
+        @RenderBody()
+    </main>
+</body>
+</html>

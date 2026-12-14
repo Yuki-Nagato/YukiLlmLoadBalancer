@@ -1,0 +1,29 @@
+@page "/admin/upstreams"
+@inject HealthService Health
+@{
+    ViewData["Title"] = "上游状态";
+    var table = Health.Current;
+    string Seconds(double? value) => value > 0 ? $"{value} s" : "无限";
+}
+<p>探测间隔 @Seconds(table.Health.IntervalSeconds) · 探测超时 @Seconds(table.Health.TimeoutSeconds) · 失败阈值 @table.Health.FailureThreshold · 恢复阈值 @table.Health.RecoveryThreshold</p>
+@foreach (var (name, nodes) in table.Models) {
+    <section>
+        <h2>@name</h2>
+        <table>
+            <thead><tr><th>上游 / 地址</th><th>模型 ID</th><th>状态</th><th>活跃</th><th>连续失败</th><th>最近探测 (UTC)</th><th>探测耗时</th><th>最近错误</th></tr></thead>
+            <tbody>
+            @foreach (var node in nodes) {
+                var state = node.State;
+                var probe = state.LastProbe;
+                <tr>
+                    <td><a asp-page="/Logs" asp-route-Filter.Upstream="@node.Id" asp-route-Filter.Model="@name">@node.Id</a><br /><small>@node.BaseUrl</small></td>
+                    <td>@node.ModelId</td><td class="@(state.Available ? "ok" : "bad")">@state.Status</td>
+                    <td>@state.Active</td><td>@state.Failures</td>
+                    <td>@probe?.At.ToString("MM-dd HH:mm:ss")</td><td>@probe?.ElapsedMs.ToString("F2") ms</td>
+                    <td>@state.LastError</td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </section>
+}

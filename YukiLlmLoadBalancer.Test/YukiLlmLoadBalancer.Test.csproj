@@ -17,6 +17,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\YukiLlmLoadBalancer\YukiLlmLoadBalancer.csproj" />
     <Using Include="NUnit.Framework" />
   </ItemGroup>
 

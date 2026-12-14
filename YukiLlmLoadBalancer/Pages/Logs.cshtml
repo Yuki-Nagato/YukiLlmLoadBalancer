@@ -1,0 +1,50 @@
+@page "/admin/logs"
+@model YukiLlmLoadBalancer.Pages.LogsModel
+@{
+    ViewData["Title"] = "请求日志";
+    var pageNumber = Model.Filter.PageNumber;
+}
+<form method="get">
+    <section>
+        @if (!ViewData.ModelState.IsValid) {
+            <div asp-validation-summary="All" class="bad"></div>
+        }
+        <div class="filters">
+            <label>开始时间 (UTC)<input asp-for="Filter.From" type="datetime-local" step="1" /></label>
+            <label>结束时间 (UTC)<input asp-for="Filter.To" type="datetime-local" step="1" /></label>
+            <label>模型<input asp-for="Filter.Model" /></label>
+            <label>上游 ID<input asp-for="Filter.Upstream" /></label>
+            <label>客户端 IP<input asp-for="Filter.Ip" /></label>
+            <label>客户端端口<input asp-for="Filter.Port" min="0" max="65535" /></label>
+            <label>HTTP 状态码<input asp-for="Filter.Status" /></label>
+            <label>消息内容 / 请求头 / 请求 ID<input asp-for="Filter.Keyword" /></label>
+        </div>
+        <div class="actions"><button>查询</button><a asp-page="/Logs">重置</a></div>
+    </section>
+    <section>
+        <table>
+            <thead><tr><th>时间 (UTC)</th><th>客户端 IP : 端口</th><th>模型 / 类型</th><th>上游</th><th>状态</th><th>首 Token</th><th>总耗时</th><th></th></tr></thead>
+            <tbody>
+            @foreach (var log in Model.Rows.Take(LogStore.PageSize)) {
+                <tr>
+                    <td>@log.CreatedAt.ToString("MM-dd HH:mm:ss.fff")</td>
+                    <td>@log.ClientIp : @log.ClientPort</td>
+                    <td>@(log.Model ?? log.Path) @(log.IsStream ? "· SSE" : "")</td><td>@log.UpstreamId</td>
+                    <td class="@(log.Success ? "ok" : "bad")">@log.Status @(log.TimeoutStage ?? log.Error)</td>
+                    <td>@(log.FirstTokenMs?.ToString("F1") ?? "—")</td>
+                    <td>@log.RequestTotalMs.ToString("F1") ms</td>
+                    <td><a asp-page="/Detail" asp-route-id="@log.Id">详情 →</a></td>
+                </tr>
+            }
+            </tbody>
+        </table>
+        @if (Model.Rows.Count == 0) {
+            <p>未找到符合条件的请求。</p>
+        }
+        <div class="actions">
+            <button name="Filter.PageNumber" value="@(pageNumber - 1)" disabled="@(pageNumber <= 1)">上一页</button>
+            第 @pageNumber 页
+            <button name="Filter.PageNumber" value="@(pageNumber + 1)" disabled="@(Model.Rows.Count <= LogStore.PageSize)">下一页</button>
+        </div>
+    </section>
+</form>
