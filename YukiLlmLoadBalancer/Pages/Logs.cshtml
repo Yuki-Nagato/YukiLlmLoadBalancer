@@ -1,0 +1,51 @@
+@page "/admin/logs"
+@model LogsModel
+@{
+    ViewData["Title"] = "请求日志";
+    var page = Math.Max(1, Model.Filter.Page);
+}
+<form method="get">
+    <section class="card">
+        <div class="grid grid-cols-1 gap-4 md:grid-cols-4">
+            <label>开始时间<input asp-for="Filter.From" type="datetime-local" step="1"></label>
+            <label>结束时间<input asp-for="Filter.To" type="datetime-local" step="1"></label>
+            <label>模型<input asp-for="Filter.Model"></label>
+            <label>关键字<input asp-for="Filter.Keyword" placeholder="正文、请求头、IP、上游、错误、请求ID"></label>
+        </div>
+        <div class="mt-4 flex items-center space-x-4">
+            <button>查询</button>
+            <a class="link" asp-page="/Logs">重置</a>
+            <label class="flex items-center"><input asp-for="Filter.OnlyFailed" class="mr-2">只看失败</label>
+        </div>
+    </section>
+    <section class="card">
+        <table>
+            <thead>
+                <tr><th>时间</th><th>客户端</th><th>模型</th><th>上游</th><th>结果</th><th>输入，输出Token</th><th>首Token</th><th>总耗时</th><th></th></tr>
+            </thead>
+            <tbody>
+                @foreach (var log in Model.Logs.Take(RequestLogStore.PageSize)) {
+                    <tr>
+                        <td>@DateTime.Parse(log.StartedAt, CultureInfo.InvariantCulture).ToString("MM-dd HH:mm:ss")</td>
+                        <td>@log.ClientIp:@log.ClientPort</td>
+                        <td>@log.Model @(log.IsStream ? "（流式）" : "")</td>
+                        <td>@log.Upstream</td>
+                        <td class="max-w-xs truncate @(log.Error == null ? "ok" : "bad")" title="@log.Error">@log.Status @log.Error</td>
+                        <td>@(log.PromptTokens == null ? "" : $"{log.PromptTokens}，{log.CompletionTokens}")</td>
+                        <td>@(log.FirstTokenMs == null ? "" : $"{log.FirstTokenMs:F0} ms")</td>
+                        <td>@($"{log.TotalMs:F0} ms")</td>
+                        <td><a class="link" asp-page="/Detail" asp-route-id="@log.Id">详情</a></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+        @if (Model.Logs.Count == 0) {
+            <p class="py-6 text-center text-slate-500">没有符合条件的请求。</p>
+        }
+        <div class="mt-4 flex items-center space-x-4">
+            <button name="Filter.Page" value="@(page - 1)" disabled="@(page == 1)">上一页</button>
+            <span>第@(page)页</span>
+            <button name="Filter.Page" value="@(page + 1)" disabled="@(Model.Logs.Count <= RequestLogStore.PageSize)">下一页</button>
+        </div>
+    </section>
+</form>

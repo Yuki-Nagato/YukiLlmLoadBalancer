@@ -1,0 +1,10 @@
+{
+  "private": true,
+  "scripts": {
+    "css": "tailwindcss -i YukiLlmLoadBalancer/Pages/tailwind.css -o YukiLlmLoadBalancer/wwwroot/admin.css --content \"YukiLlmLoadBalancer/Pages/*.cshtml\" --minify"
+  },
+  "browserslist": "chrome >= 77",
+  "devDependencies": {
+    "tailwindcss": "^3.4.19"
+  }
+}

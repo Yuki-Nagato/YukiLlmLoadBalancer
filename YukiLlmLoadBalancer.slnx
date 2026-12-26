@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="YukiLlmLoadBalancer.Test/YukiLlmLoadBalancer.Test.csproj" />
+  <Project Path="YukiLlmLoadBalancer/YukiLlmLoadBalancer.csproj" />
+</Solution>

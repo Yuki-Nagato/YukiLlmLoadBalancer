@@ -1,0 +1,73 @@
+@page "/admin/logs/{id}"
+@model DetailModel
+@{
+    ViewData["Title"] = "请求详情";
+    var log = Model.Log;
+    var phases = new (string Label, string Setting, double? Milliseconds)[] {
+        ("读取下游请求体", "DownstreamRequestBodySeconds", log.DownstreamRequestBodyMs),
+        ("连接代理", "ProxyConnectSeconds", log.ProxyConnectMs),
+        ("建立代理隧道", "ProxyTunnelSeconds", log.ProxyTunnelMs),
+        ("连接上游", "UpstreamConnectSeconds", log.UpstreamConnectMs),
+        ("上游TLS握手", "UpstreamTlsSeconds", log.UpstreamTlsMs),
+        ("发送上游请求", "UpstreamRequestSeconds", log.UpstreamRequestMs),
+        ("等待上游响应头", "UpstreamResponseHeadersSeconds", log.UpstreamResponseHeadersMs),
+        ("等待上游首个内容", "UpstreamFirstContentSeconds", log.UpstreamFirstContentMs),
+        ("上游内容的最长间隔", "UpstreamStreamIdleSeconds", log.UpstreamStreamIdleMs),
+        ("写入下游响应的最长耗时", "DownstreamResponseSeconds", log.DownstreamResponseMs)
+    };
+}
+<div class="grid grid-cols-1 gap-x-5 md:grid-cols-2">
+    <section class="card">
+        <h2>概要</h2>
+        <table>
+            <tbody>
+                <tr><th>请求ID</th><td>@log.Id</td></tr>
+                <tr><th>时间</th><td>@DateTime.Parse(log.StartedAt, CultureInfo.InvariantCulture).ToString("yyyy-MM-dd HH:mm:ss.fff zzz")</td></tr>
+                <tr><th>客户端</th><td>@log.ClientIp:@log.ClientPort</td></tr>
+                <tr><th>模型</th><td>@log.Model @(log.IsStream ? "（流式）" : "")</td></tr>
+                <tr><th>上游</th><td>@(log.Upstream ?? "未送达任何上游")</td></tr>
+                <tr><th>状态码</th><td class="@(log.Error == null ? "ok" : "bad")">@log.Status</td></tr>
+                @if (log.Error != null) {
+                    <tr><th>错误</th><td class="bad whitespace-normal">@log.Error</td></tr>
+                }
+                <tr><th>结束原因</th><td>@log.FinishReason</td></tr>
+                <tr><th>Token</th><td>输入@(log.PromptTokens?.ToString() ?? "未知")，输出@(log.CompletionTokens?.ToString() ?? "未知")</td></tr>
+            </tbody>
+        </table>
+    </section>
+    <section class="card">
+        <h2>耗时</h2>
+        <table>
+            <tbody>
+                @foreach (var (label, setting, milliseconds) in phases.Where(phase => phase.Milliseconds != null)) {
+                    <tr><th title="超时设置：@setting">@label</th><td>@($"{milliseconds:F1} ms")</td></tr>
+                }
+                @if (log.FirstTokenMs != null) {
+                    <tr><th>首Token（从收到请求算起）</th><td>@($"{log.FirstTokenMs:F1} ms")</td></tr>
+                }
+                <tr><th>总耗时</th><td>@($"{log.TotalMs:F1} ms")</td></tr>
+            </tbody>
+        </table>
+    </section>
+</div>
+@if (log.FailedAttempts != null) {
+    <section class="card">
+        <h2>连接失败的上游</h2>
+        <pre>@log.FailedAttempts</pre>
+    </section>
+}
+<section class="card">
+    <h2>对话</h2>
+    @foreach (var (title, text) in Model.Conversation) {
+        <article class="mb-3 rounded bg-slate-50 p-3">
+            <strong class="text-sm text-teal-700">@title</strong>
+            <pre>@text</pre>
+        </article>
+    }
+</section>
+<section class="card">
+    <h2>原始数据</h2>
+    <details><summary>请求头</summary><pre>@log.Headers</pre></details>
+    <details><summary>请求正文</summary><pre>@DetailModel.Format(log.Request)</pre></details>
+    <details><summary>响应正文</summary><pre>@DetailModel.Format(log.Response)</pre></details>
+</section>

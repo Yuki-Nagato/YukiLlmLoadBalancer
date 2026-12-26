@@ -1,0 +1,11 @@
+bin/
+obj/
+node_modules/
+.vs/
+*.user
+
+# Request logs, which contain credentials and conversations
+data/
+
+# Local settings with real upstreams and keys
+appsettings.Development.json

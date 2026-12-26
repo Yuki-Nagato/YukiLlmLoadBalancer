@@ -1,0 +1,49 @@
+@page "/admin"
+@inject Router Router
+@{
+    ViewData["Title"] = "上游状态";
+    var models = Router.Current.Models;
+}
+@if (models.Count == 0) {
+    <p class="card">尚未配置模型，请在appsettings.json的LoadBalancer:Models中添加。</p>
+}
+@foreach (var (name, upstreams) in models) {
+    <section class="card">
+        <h2>@name</h2>
+        <table>
+            <thead>
+                <tr><th>上游</th><th>地址</th><th>上游模型ID</th><th>代理</th><th>状态</th><th>处理中</th><th>最近一次失败</th></tr>
+            </thead>
+            <tbody>
+                @foreach (var upstream in upstreams) {
+                    var options = upstream.Options;
+                    var failure = upstream.LastFailure;
+                    <tr>
+                        <td>@options.Id</td>
+                        <td>@options.BaseUrl</td>
+                        <td>@options.ModelId</td>
+                        <td>@(options.Proxy == null ? "直连" : $"{options.Proxy.Scheme}://{options.Proxy.Authority}")</td>
+                        <td>
+                            @if (!upstream.IsCooling) {
+                                <span class="ok">可用</span>
+                            }
+                            else if (failure!.CooldownEnd == DateTime.MaxValue) {
+                                <span class="bad">冷却中</span>
+                            }
+                            else {
+                                <span class="bad">冷却中，剩余@((failure.CooldownEnd - DateTime.UtcNow).TotalSeconds.ToString("F0"))秒</span>
+                            }
+                        </td>
+                        <td>@upstream.Active</td>
+                        <td class="whitespace-normal">
+                            @if (failure != null) {
+                                @failure.Time.ToLocalTime().ToString("MM-dd HH:mm:ss")
+                                <span>@failure.Reason</span>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </section>
+}
