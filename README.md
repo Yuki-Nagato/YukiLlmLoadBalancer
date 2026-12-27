@@ -11,7 +11,7 @@ Everything else is answered with 404.
 
 ## Getting started
 
-Add models to `LoadBalancer:Models` in [appsettings.json](./YukiLlmLoadBalancer/appsettings.json). All other settings are explained in that file.
+Download the archive for your system from the [releases page](https://github.com/Yuki-Nagato/YukiLlmLoadBalancer/releases) and unpack it, or use [Docker](#docker). Add models to `LoadBalancer:Models` in [appsettings.json](./YukiLlmLoadBalancer/appsettings.json). All other settings are explained in that file.
 
 ```json
 "Models": [
@@ -40,7 +40,12 @@ Add models to `LoadBalancer:Models` in [appsettings.json](./YukiLlmLoadBalancer/
 - `Id` has to be unique within a model and should stay the same, because it decides which clients an upstream gets.
 - `Proxy` may be an `http` or `socks5` URL. Without it the upstream is reached directly; proxy settings of the system are ignored.
 
-Then run `dotnet run --project YukiLlmLoadBalancer` and open <http://localhost:5123/admin>.
+Then start `YukiLlmLoadBalancer` and open <http://localhost:5000/admin>. Other computers can only connect if the gateway listens on a public address, for example with `--urls http://*:8080`.
+
+- The gateway uses `appsettings.json` in the current folder, or the one next to the executable if there is none. All data is stored in the folder `data` beside it.
+- To upgrade, replace only the executable.
+- Linux: OpenSSL and glibc 2.34 or newer are required, for example Ubuntu 22.04, Debian 12 or RHEL 9. Older systems can use Docker. System accounts without a home folder need the environment variable `DOTNET_BUNDLE_EXTRACT_BASE_DIR` with the path of a writable folder.
+- macOS: the executable is not notarized, so it has to be unblocked once with `xattr -d com.apple.quarantine YukiLlmLoadBalancer`.
 
 Changes to the file take effect immediately, except for `DatabasePath` and `NLog`. An invalid file is reported in the application log and the previous configuration stays active. Every setting can also be given as an environment variable, for example `LoadBalancer__Models__0__Upstreams__0__ApiKey`.
 
@@ -89,13 +94,23 @@ There is no limit for the size of a request, but a single JSON string must not e
 ## Docker
 
 ```shell
-docker build -f YukiLlmLoadBalancer/Dockerfile -t yuki-llm-load-balancer .
-docker run -d -p 8080:8080 -e TZ=Asia/Shanghai -v ./appsettings.json:/app/appsettings.json:ro -v yuki-llm-data:/app/data yuki-llm-load-balancer
+docker run -d -p 8080:8080 -e TZ=Asia/Shanghai -v ./appsettings.json:/app/appsettings.json:ro -v yuki-llm-data:/app/data ghcr.io/yuki-nagato/yuki-llm-load-balancer:1.0.0
 ```
+
+The image is available for `amd64` and `arm64`. On a computer without internet access, first load it from the [releases page](https://github.com/Yuki-Nagato/YukiLlmLoadBalancer/releases) with `docker load -i`.
 
 ## Development
 
+- `dotnet run --project YukiLlmLoadBalancer` starts the gateway at <http://localhost:5123>.
 - `dotnet test` runs all tests against local mock servers.
 - `appsettings.Development.json` is loaded in addition to `appsettings.json` when started with `dotnet run`. It is ignored by git and never deployed, which makes it the right place for real keys.
 - The admin pages use Tailwind CSS 3 and have to work in Chrome 77. Run `npm install` once and `npm run css` after changing a page; the generated `wwwroot/admin.css` is part of the repository.
 - `dotnet format` applies the code style.
+
+These commands build a release: the executable for one system, the image as a file for one platform, and the image on ghcr.io for both.
+
+```shell
+dotnet publish YukiLlmLoadBalancer -r linux-x64 --self-contained -p:PublishSingleFile=true -p:ContinuousIntegrationBuild=true
+docker buildx build -f YukiLlmLoadBalancer/Dockerfile --platform linux/amd64 -t ghcr.io/yuki-nagato/yuki-llm-load-balancer:1.0.0 -o type=docker,dest=docker-amd64.tar .
+docker buildx build -f YukiLlmLoadBalancer/Dockerfile --platform linux/amd64,linux/arm64 -t ghcr.io/yuki-nagato/yuki-llm-load-balancer:1.0.0 --push .
+```

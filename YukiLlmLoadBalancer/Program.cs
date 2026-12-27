@@ -1,9 +1,16 @@
+using Microsoft.Extensions.FileProviders;
 using NLog.Web;
 
 namespace YukiLlmLoadBalancer;
 
 public static class Program {
-    public static void Main(string[] args) => Build(args).Run();
+    public static void Main(string[] args) {
+        // Lets a released executable find its settings no matter which folder it is started from
+        if (!File.Exists("appsettings.json")) {
+            Directory.SetCurrentDirectory(AppContext.BaseDirectory);
+        }
+        Build(args).Run();
+    }
 
     public static WebApplication Build(string[] args) {
         // The name is needed to find the admin pages when the tests start the gateway
@@ -17,6 +24,7 @@ public static class Program {
             server.Limits.MinRequestBodyDataRate = null;
             server.Limits.MinResponseDataRate = null;
         });
+        builder.Environment.WebRootFileProvider = new EmbeddedFileProvider(typeof(Program).Assembly, "YukiLlmLoadBalancer.wwwroot");
         builder.Services.AddSingleton<Router>();
         builder.Services.AddSingleton<RequestLogStore>();
         builder.Services.AddSingleton<ChatEndpoint>();

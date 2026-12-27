@@ -333,7 +333,8 @@ public class GatewayTests {
         using var bad = await gateway.ChatAsync(TestGateway.ChatRequest(model: "unknown"));
         var (goodId, badId) = ((await gateway.LogOfAsync(good)).Id, (await gateway.LogOfAsync(bad)).Id);
 
-        Assert.That(await gateway.Client.GetStringAsync("/admin"), Does.Contain("public").And.Contain(server.Url).And.Not.Contain("upstream-key"));
+        Assert.That(await gateway.Client.GetStringAsync("/admin"), Does.Contain("public").And.Contain(server.Url).And.Contain("/admin.css?v=").And.Not.Contain("upstream-key"));
+        Assert.That(await gateway.Client.GetStringAsync("/admin.css"), Does.Contain(".card"));
         Assert.That(await gateway.Client.GetStringAsync("/admin/logs"), Does.Contain(goodId).And.Contain(badId));
         Assert.That(await gateway.Client.GetStringAsync("/admin/logs?Filter.Keyword=needle&Filter.Model=public"), Does.Contain(goodId).And.Not.Contain(badId));
         Assert.That(await gateway.Client.GetStringAsync("/admin/logs?Filter.OnlyFailed=true"), Does.Contain(badId).And.Not.Contain(goodId));
