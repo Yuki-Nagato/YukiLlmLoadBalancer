@@ -40,14 +40,14 @@ Download the archive for your system from the [releases page](https://github.com
 - `Id` has to be unique within a model and should stay the same, because it decides which clients an upstream gets.
 - `Proxy` may be an `http` or `socks5` URL. Without it the upstream is reached directly; proxy settings of the system are ignored.
 
-Then start `YukiLlmLoadBalancer` and open <http://localhost:5000/admin>. Other computers can only connect if the gateway listens on a public address, for example with `--urls http://*:8080`.
+Then start `YukiLlmLoadBalancer` and open <http://localhost:5000/admin>. Other computers can only connect if the gateway listens on a public address, for example with `--urls "http://*:8080"`.
 
 - The gateway uses `appsettings.json` in the current folder, or the one next to the executable if there is none. All data is stored in the folder `data` beside it.
 - To upgrade, replace only the executable.
 - Linux: OpenSSL and glibc 2.34 or newer are required, for example Ubuntu 22.04, Debian 12 or RHEL 9. Older systems can use Docker. System accounts without a home folder need the environment variable `DOTNET_BUNDLE_EXTRACT_BASE_DIR` with the path of a writable folder.
-- macOS: the executable is not notarized, so it has to be unblocked once with `xattr -d com.apple.quarantine YukiLlmLoadBalancer`.
+- macOS (`osx` in the file names): the executable is not notarized, so it has to be unblocked once with `xattr -d com.apple.quarantine YukiLlmLoadBalancer`.
 
-Changes to the file take effect immediately, except for `DatabasePath` and `NLog`. An invalid file is reported in the application log and the previous configuration stays active. Every setting can also be given as an environment variable, for example `LoadBalancer__Models__0__Upstreams__0__ApiKey`.
+Changes to `appsettings.json` take effect immediately, except for `DatabasePath` and `NLog`. An invalid file is reported in the application log and the previous configuration stays active. Every setting can also be given as an environment variable, for example `LoadBalancer__Models__0__Upstreams__0__ApiKey`.
 
 ## Routing
 
