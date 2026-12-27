@@ -225,9 +225,14 @@ public class GatewayTests {
 
     [Test]
     public async Task BrokenStreamIsNotPresentedAsComplete() {
-        await using var server = await MockServer.StartAsync(http => SendEventAsync(http, "partial"));
+        var clientHasHeaders = new TaskCompletionSource();
+        await using var server = await MockServer.StartAsync(async http => {
+            await SendEventAsync(http, "partial");
+            await clientHasHeaders.Task;
+        });
         await using var gateway = await TestGateway.StartAsync(new { Models = TestGateway.Model(TestGateway.Upstream("a", server.Url)) });
         using var response = await gateway.ChatAsync(TestGateway.ChatRequest(stream: true));
+        clientHasHeaders.SetResult();
         Assert.That(async () => await response.Content.ReadAsStringAsync(), Throws.InstanceOf<HttpRequestException>());
         Assert.That((await gateway.LogOfAsync(response)).Error, Is.EqualTo("UpstreamStreamIdle: the stream ended early"));
     }
@@ -311,15 +316,16 @@ public class GatewayTests {
     }
 
     [Test]
-    public async Task ConfigurationIsReloadedUnlessItIsInvalid() {
+    public async Task OnlyValidChangesOfTheConfigurationAreApplied() {
         await using var gateway = await TestGateway.StartAsync(new { Models = TestGateway.Model(TestGateway.Upstream("a", "http://localhost")) });
         var valid = JsonSerializer.Serialize(new { LoadBalancer = new { Models = TestGateway.Model(TestGateway.Upstream("b", "http://localhost")), CooldownSeconds = 5 } });
         await gateway.WriteConfigurationAsync(valid);
         await TestGateway.WaitForAsync(() => gateway.Routes.Options.CooldownSeconds == 5);
-        foreach (var invalid in new[] { valid.Replace("CooldownSeconds", "Cooldown"), valid[..^5] }) {
-            await gateway.WriteConfigurationAsync(invalid);
+        var routes = gateway.Routes;
+        foreach (var ignored in new[] { valid.Replace("CooldownSeconds", "Cooldown"), valid[..^5], valid.Replace("{\"LoadBalancer\"", "{\"Logging\":{\"LogLevel\":{}},\"LoadBalancer\"") }) {
+            await gateway.WriteConfigurationAsync(ignored);
             await Task.Delay(1000);
-            Assert.That(gateway.Routes.Models["public"].Single().Options.Id, Is.EqualTo("b"));
+            Assert.That(gateway.Routes, Is.SameAs(routes));
         }
         await gateway.WriteConfigurationAsync(valid.Replace("\"b\"", "\"c\""));
         await TestGateway.WaitForAsync(() => gateway.Routes.Models["public"].Single().Options.Id == "c");
