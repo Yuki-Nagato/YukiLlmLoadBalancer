@@ -1,4 +1,4 @@
-# Build from the repository root: docker build -f YukiLlmLoadBalancer/Dockerfile -t yuki-llm-load-balancer .
+# Build from the repository root: docker build -f YukiLlmLoadBalancer/Dockerfile -t yukillmloadbalancer .
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS base
 WORKDIR /app
@@ -18,5 +18,6 @@ RUN dotnet publish YukiLlmLoadBalancer/YukiLlmLoadBalancer.csproj -c Release -a 
 FROM base
 # Connects the image on ghcr.io with the repository
 LABEL org.opencontainers.image.source=https://github.com/Yuki-Nagato/YukiLlmLoadBalancer
+COPY LICENSE.txt THIRD-PARTY-NOTICES.md ./
 COPY --from=build /publish .
 ENTRYPOINT ["dotnet", "YukiLlmLoadBalancer.dll"]

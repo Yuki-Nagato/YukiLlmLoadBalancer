@@ -1,0 +1,146 @@
+name: Release
+
+# Tests and packages the gateway on every platform. For version tags it then publishes the Docker image on ghcr.io and a
+# GitHub release. A manual run publishes nothing.
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version for a test run
+        default: 0.0.0-test
+
+permissions:
+  contents: read
+
+env:
+  RELEASE_VERSION: ${{ inputs.version || github.ref_name }}
+
+jobs:
+  executable:
+    name: Executable ${{ matrix.rid }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { rid: win-x64, os: windows-latest }
+          - { rid: win-arm64, os: windows-11-arm }
+          - { rid: linux-x64, os: ubuntu-24.04 }
+          - { rid: linux-arm64, os: ubuntu-24.04-arm }
+          - { rid: osx-x64, os: macos-26-intel }
+          - { rid: osx-arm64, os: macos-latest }
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Test the code
+        run: dotnet test --logger "console;verbosity=normal"
+
+      - name: Create the archive
+        run: |
+          $version = $env:RELEASE_VERSION -replace '^v'
+          $name = "yukillmloadbalancer-$version-${{ matrix.rid }}"
+          $executable = $IsWindows ? 'YukiLlmLoadBalancer.exe' : 'YukiLlmLoadBalancer'
+          dotnet publish YukiLlmLoadBalancer -r ${{ matrix.rid }} --self-contained -p:PublishSingleFile=true -p:ContinuousIntegrationBuild=true -p:Version=$version -o publish
+          New-Item -ItemType Directory $name, dist | Out-Null
+          Copy-Item publish/$executable, publish/appsettings.json, README.md, LICENSE.txt, THIRD-PARTY-NOTICES.md $name
+          if ($IsWindows) { Compress-Archive $name "dist/$name.zip" } else { tar -czf "dist/$name.tar.gz" $name }
+
+      # Starts the unpacked executable from another folder, which has to find its settings and everything it contains
+      - name: Test the archive
+        run: |
+          New-Item -ItemType Directory test | Out-Null
+          if ($IsWindows) { Expand-Archive dist/*.zip test } else { tar -xzf (Get-Item dist/*.tar.gz) -C test }
+          $folder = Get-Item test/*
+          $executable = Get-Item "$folder/YukiLlmLoadBalancer*"
+          $gateway = Start-Process $executable -ArgumentList '--urls=http://localhost:18080' -PassThru
+          for ($i = 0; $i -lt 60 -and -not (Test-Connection localhost -TcpPort 18080); $i++) { Start-Sleep 1 }
+          foreach ($path in '/v1/models', '/admin', '/admin.css', '/admin/logs', '/swagger/index.html') {
+            "$path $((Invoke-WebRequest "http://localhost:18080$path").StatusCode)"
+          }
+          Stop-Process $gateway
+          Get-Content "$folder/data/logs/gateway.log"
+          if (-not (Select-String '\[Router\.cs:\d+\]' "$folder/data/logs/gateway.log")) { throw 'The log contains no line numbers.' }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: executable-${{ matrix.rid }}
+          path: dist/*
+          compression-level: 0
+          if-no-files-found: error
+
+  docker:
+    name: Docker image
+    needs: executable
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Create and test one archive for each platform
+        run: |
+          version=${RELEASE_VERSION#v}
+          image=ghcr.io/${GITHUB_REPOSITORY,,}
+          mkdir dist
+          for arch in amd64 arm64; do
+            archive=dist/yukillmloadbalancer-$version-docker-$arch.tar
+            docker buildx build -f YukiLlmLoadBalancer/Dockerfile --platform "linux/$arch" -t "$image:$version" -o "type=docker,dest=$archive" .
+            docker load -i "$archive"
+            docker run -d --name test --platform "linux/$arch" -p 18080:8080 "$image:$version"
+            curl -fsS --retry 60 --retry-delay 1 --retry-all-errors -o /dev/null http://localhost:18080/admin.css
+            docker logs test
+            docker rm -f test
+          done
+
+      - uses: docker/login-action@v3
+        if: github.event_name == 'push'
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      - name: Publish the image
+        if: github.event_name == 'push'
+        run: |
+          version=${RELEASE_VERSION#v}
+          image=ghcr.io/${GITHUB_REPOSITORY,,}
+          docker buildx build -f YukiLlmLoadBalancer/Dockerfile --platform linux/amd64,linux/arm64 -t "$image:$version" -t "$image:${version%.*}" -t "$image:latest" --provenance=false --push .
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: docker
+          path: dist/*
+          compression-level: 0
+          if-no-files-found: error
+
+  release:
+    name: GitHub release
+    if: github.event_name == 'push'
+    needs: [executable, docker]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Publish the release
+        run: gh release create "$GITHUB_REF_NAME" dist/* --title "YukiLlmLoadBalancer $GITHUB_REF_NAME" --generate-notes --verify-tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}

@@ -94,7 +94,7 @@ There is no limit for the size of a request, but a single JSON string must not e
 ## Docker
 
 ```shell
-docker run -d -p 8080:8080 -e TZ=Asia/Shanghai -v ./appsettings.json:/app/appsettings.json:ro -v yuki-llm-data:/app/data ghcr.io/yuki-nagato/yuki-llm-load-balancer:1.0.0
+docker run -d -p 8080:8080 -e TZ=Asia/Shanghai -v ./appsettings.json:/app/appsettings.json:ro -v yukillmloadbalancer-data:/app/data ghcr.io/yuki-nagato/yukillmloadbalancer:1.0.0
 ```
 
 The image is available for `amd64` and `arm64`. On a computer without internet access, first load it from the [releases page](https://github.com/Yuki-Nagato/YukiLlmLoadBalancer/releases) with `docker load -i`.
@@ -107,10 +107,4 @@ The image is available for `amd64` and `arm64`. On a computer without internet a
 - The admin pages use Tailwind CSS 3 and have to work in Chrome 77. Run `npm install` once and `npm run css` after changing a page; the generated `wwwroot/admin.css` is part of the repository.
 - `dotnet format` applies the code style.
 
-These commands build a release: the executable for one system, the image as a file for one platform, and the image on ghcr.io for both.
-
-```shell
-dotnet publish YukiLlmLoadBalancer -r linux-x64 --self-contained -p:PublishSingleFile=true -p:ContinuousIntegrationBuild=true
-docker buildx build -f YukiLlmLoadBalancer/Dockerfile --platform linux/amd64 -t ghcr.io/yuki-nagato/yuki-llm-load-balancer:1.0.0 -o type=docker,dest=docker-amd64.tar .
-docker buildx build -f YukiLlmLoadBalancer/Dockerfile --platform linux/amd64,linux/arm64 -t ghcr.io/yuki-nagato/yuki-llm-load-balancer:1.0.0 --push .
-```
+Pushing a tag such as `v1.0.0` starts the [release workflow](./.github/workflows/release.yml), which tests everything on all platforms and then publishes the release and the Docker image. Started manually, it only tests.
